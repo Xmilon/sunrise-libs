@@ -1,0 +1,26 @@
+Curios API for Sunrise
+
+A port of Curios API by C4.
+Original source: https://github.com/TheIllusiveC4/Curios (branch 26.x)
+Original licence: LGPL-3.0-or-later
+
+Copyright (C) 2018-2024 C4
+
+Curios is free software: you can redistribute it and/or modify
+it under the terms of the GNU Lesser General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+Curios is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU Lesser General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public License
+along with Curios.  If not, see <https://www.gnu.org/licenses/>.
+
+Ported to Sunrise by Xmilon, written from Curios' public documentation and data files on Sunrise's typed mod API (no
+game patches, no Java code). The language files, textures (GUI sprites, slot icons), atlas definition and slot and
+entity data files are carried over unchanged from the original's src/main/resources. This port is distributed under
+the same licence as the original: the GNU LGPL version 3 or later (LICENSE), which supplements the GNU GPL version 3
+(COPYING).
