@@ -10,7 +10,7 @@ use crate::{
     find_animation,
     geo::{Bone, CubeUv, GeoModel},
     model,
-    store::warn_once,
+    store::{model_for_bake, warn_once},
 };
 use mod_api::{
     BlockEntityDrawContext, EntityRenderLayer, EntityRenderState, EntityRenderer, FrameModel,
@@ -403,6 +403,12 @@ impl GeoBlockRenderer {
     }
 }
 
+/// A quad's UVs as `SpecialModelQuad` takes them: fractions (0 to 1) of the sprite, which is what
+/// `ModelVertex` already holds. (Read as 0 to 16 in a first draft, an item showed the whole atlas.)
+fn item_uv(poly: &ModelPolygon) -> [[f32; 2]; 4] {
+    poly.vertices.map(|v| [v.u, v.v])
+}
+
 /// One baked bone of an item model: its faces, in blocks from the bone's pivot, and its children.
 struct ItemNode {
     geometry: Option<SpecialModelGeometry>,
@@ -422,8 +428,7 @@ fn bake_item_node(
             let positions = poly
                 .vertices
                 .map(|v| [v.pos[0] / 16.0, -v.pos[1] / 16.0, -v.pos[2] / 16.0]);
-            let uv = poly.vertices.map(|v| [v.u * 16.0, v.v * 16.0]);
-            SpecialModelQuad::new(positions, uv, sprite)
+            SpecialModelQuad::new(positions, item_uv(poly), sprite)
         })
         .collect();
     Ok(ItemNode {
@@ -546,7 +551,8 @@ pub fn geo_item_factory(controllers: fn() -> Vec<AnimationController>) -> Specia
             Ok((field("model")?, field("texture")?))
         },
         move |(id, texture): (String, String), ctx| {
-            let model = model(&id).ok_or_else(|| format!("geo model {id} is not loaded"))?;
+            let model =
+                model_for_bake(&id).ok_or_else(|| format!("geo model {id} is not loaded"))?;
             let tree = model.part();
             // The tree's root has no faces and no pose: submit does its children directly.
             let root = bake_item_node(tree, &texture, ctx)?;
@@ -694,6 +700,19 @@ mod tests {
         pose(&mut root, &HashMap::new());
         let arm = root.get_child("root").unwrap().get_child("arm").unwrap();
         assert_eq!((arm.x, arm.y, arm.x_scale), (5.0, -22.0, 1.0));
+    }
+
+    #[test]
+    fn item_quads_use_sprite_fractions_not_sixteenths() {
+        let arm = part()
+            .get_child("root")
+            .unwrap()
+            .get_child("arm")
+            .unwrap()
+            .clone();
+        let uv = item_uv(&arm.polygons[0]); // the box's top face: u 44..52 of 64, v 16..20 of 32
+        assert!(uv.iter().flatten().all(|c| (0.0..=1.0).contains(c)));
+        assert!(uv.contains(&[44.0 / 64.0, 20.0 / 32.0]));
     }
 
     #[test]

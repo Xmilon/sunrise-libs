@@ -4,6 +4,14 @@ description = "GeckoLib is a library for mod authors. It loads Bedrock geometry 
 # Optional: choose up to eight categories from the Sunrise mod registry.
 # categories = ["utility"]
 
-# [[screenshots]]
-# path = "page/screenshot.png"
-# caption = "What the screenshot shows"
+[[screenshots]]
+path = "page/entity-block-item.png"
+caption = "One geo model drawn as an entity, a block entity and an item, in the same animated pose"
+
+[[screenshots]]
+path = "page/idle-animation-frames.png"
+caption = "A looping animation half a second apart: rotation, position, scale, a step channel and a catmullrom channel"
+
+[[screenshots]]
+path = "page/armor-front.png"
+caption = "A geo armour piece (helmet, horn and shoulder pad) worn over the player"

@@ -5,7 +5,7 @@ and animations, animation controllers, and renderers for entities, block entitie
 It does nothing until another mod uses it, and reads nothing but the folders below.
 
 Clean-room: written from the public Bedrock geometry and animation formats, Molang basics and
-GeckoLib's public wiki concepts; see `NOTICE`. Pinned SDK `ba1f24e`. Not yet run in the game.
+GeckoLib's public wiki concepts; see `NOTICE`. Pinned SDK `ba1f24e`. Run in the game: entity, block entity, item and armour draw, animate and trigger as expected (see `page/`).
 
 ## Assets
 
