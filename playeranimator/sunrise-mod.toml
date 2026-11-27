@@ -1,0 +1,13 @@
+id = "playeranimator"
+name = "Player Animator"
+version = "0.1.0"
+description = "A library for mod authors: keyframe animation layers for player models, with easing, mirroring, speed and fades, the Emotecraft JSON format, and a server-to-client play payload."
+authors = ["KosmX", "Xmilon"]
+license = "MIT"
+credits = "Original by KosmX; recreated for Sunrise"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
