@@ -1,0 +1,9 @@
+summary = "Bedrock geo models, animations and controllers for entities, blocks, items and armour"
+description = "GeckoLib is a library for mod authors. It loads Bedrock geometry and animation JSON from resource packs, plays them with Molang, keyframes and animation controllers, and draws them on entities, block entities, items and armour. A server mod can start an animation on nearby players' screens. It does nothing until another mod uses it."
+
+# Optional: choose up to eight categories from the Sunrise mod registry.
+# categories = ["utility"]
+
+# [[screenshots]]
+# path = "page/screenshot.png"
+# caption = "What the screenshot shows"
