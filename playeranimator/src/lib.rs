@@ -14,12 +14,14 @@ pub use layer::{
 
 use mod_api::{
     AddClientReloadListenersEvent, ClientHost, ClientLevelUnloadEvent, ClientReloadContext,
-    ClientReloadListener, ClientReloadListenerContext, FileToIdConverter, Flow, Hand, Hooks,
-    HostSide, HumanoidPart, HumanoidSetupAnimEvent, Identifier, PayloadId, PayloadSendError,
-    PlayerRef, PlayerTickPreEvent, Registrar, RegistrationContext, ReloadResourceError,
-    RenderArmEvent, RenderHandEvent, ServerHost, ToClient,
+    ClientReloadListener, ClientReloadListenerContext, ClientTickPostEvent, FileToIdConverter,
+    Flow, Hand, Hooks, HumanoidPart, HumanoidSetupAnimEvent, Identifier, PayloadId,
+    PayloadSendError, PlayerRef, Registrar, RegistrationContext, ReloadResourceError,
+    RenderArmEvent, RenderHandEvent, RenderPlayerPostEvent, RenderPlayerPreEvent, ServerHost,
+    ToClient,
 };
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 type Factory = Box<dyn Fn(u128) -> ModifierLayer + Send + Sync>;
@@ -30,6 +32,8 @@ static STACKS: Mutex<BTreeMap<u128, Arc<Mutex<AnimationStack>>>> = Mutex::new(BT
 static PLAYERS: Mutex<BTreeMap<u32, u128>> = Mutex::new(BTreeMap::new());
 static ANIMATIONS: Mutex<BTreeMap<String, Arc<KeyframeAnimation>>> = Mutex::new(BTreeMap::new());
 static PLAY: OnceLock<ToClient<PlayMessage>> = OnceLock::new();
+/// The player being drawn, plus one (0: none): the posing hook reports players as entity id 0.
+static DRAWN_PLAYER: AtomicU32 = AtomicU32::new(0);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -245,14 +249,21 @@ impl Hooks for Mod {
         }
     }
 
-    /// Once per client tick per player: remember the entity id and advance the stack.
-    fn player_tick_pre(&self, host: HostSide<'_>, event: &mut PlayerTickPreEvent) {
-        if !matches!(host, HostSide::Client(_)) {
+    /// Once per unpaused client tick: map each animated player's client entity id to its UUID and
+    /// advance its stack. `player_tick_pre` does not fire on the client.
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+        if host.is_paused() {
             return;
         }
-        let (id, uuid) = (event.player.entity().id(), event.player.uuid());
-        lock(&PLAYERS).insert(id, uuid);
-        lock(&PlayerAnimationAccess::stack(uuid)).tick();
+        let stacks: Vec<_> = lock(&STACKS).iter().map(|(u, s)| (*u, s.clone())).collect();
+        let mut players = lock(&PLAYERS);
+        players.clear();
+        for (uuid, stack) in stacks {
+            if let Some(p) = host.player(uuid) {
+                players.insert(p.entity().id(), uuid);
+                lock(&stack).tick();
+            }
+        }
     }
 
     fn client_level_unload(
@@ -266,7 +277,11 @@ impl Hooks for Mod {
 
     /// Free when unused: a player without an active layer is not touched.
     fn humanoid_setup_anim(&self, _host: &dyn ClientHost, event: &mut HumanoidSetupAnimEvent<'_>) {
-        let Some(uuid) = lock(&PLAYERS).get(&event.entity_id).copied() else {
+        let id = match event.entity_id {
+            0 => DRAWN_PLAYER.load(Ordering::Relaxed).wrapping_sub(1),
+            id => id,
+        };
+        let Some(uuid) = lock(&PLAYERS).get(&id).copied() else {
             return;
         };
         let Some(stack) = lock(&STACKS).get(&uuid).cloned() else {
@@ -304,6 +319,19 @@ impl Hooks for Mod {
             );
             event.parts.set_rotation(hp, [t.pitch, t.yaw, t.roll]);
         }
+    }
+
+    fn render_player_pre(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut RenderPlayerPreEvent<'_>,
+    ) -> Flow {
+        DRAWN_PLAYER.store(event.player.id.wrapping_add(1), Ordering::Relaxed);
+        Flow::Continue
+    }
+
+    fn render_player_post(&self, _host: &dyn ClientHost, _event: &mut RenderPlayerPostEvent<'_>) {
+        DRAWN_PLAYER.store(0, Ordering::Relaxed);
     }
 
     fn render_arm(&self, _host: &dyn ClientHost, event: &mut RenderArmEvent<'_>) -> Flow {

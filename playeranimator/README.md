@@ -75,9 +75,9 @@ if let Some(animation) = PlayerAnimationAccess::animation("mymod:wave") {
 
 ## Wired hooks
 
-`register` (payload), `add_client_reload_listeners` (JSON loader), `player_tick_pre` (ticking, entity
-id to UUID), `client_level_unload` (cleanup), `humanoid_setup_anim` (posing), `render_arm` and
-`render_hand` (first person).
+`register` (payload), `add_client_reload_listeners` (JSON loader), `client_tick_post` (ticking, entity
+id to UUID), `client_level_unload` (cleanup), `render_player_pre`/`post` and `humanoid_setup_anim`
+(posing), `render_arm` and `render_hand` (first person).
 
 ## Differences and gaps
 
@@ -91,8 +91,9 @@ id to UUID), `client_level_unload` (cleanup), `humanoid_setup_anim` (posing), `r
   hides all. Held items are matched to a side assuming the main hand is the right one, because
   `render_hand` does not report the main arm.
 - Modifiers apply to animations set after they are added, not to the one already playing.
-- Animations tick from `player_tick_pre` on the client. If the engine does not fire it for remote
-  players, they are not animated.
+- Animations tick from `client_tick_post`, not while the game is paused. `player_tick_pre` does not
+  fire on the client, and the posing hook reports players as entity id 0, so the player being drawn
+  is taken from `render_player_pre`.
 - `register_json_animation_types` is not used: it extends Sunrise's own entity animation files, not
   this format.
 - The play payload is optional: clients without the mod ignore it.
