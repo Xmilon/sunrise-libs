@@ -22,9 +22,13 @@ Textures are ordinary sprites: `mymod:entity/gecko` is `assets/mymod/textures/en
 
 Supported: bones (pivot, rotation, parent, mirror, inflate, `neverRender`), cubes (box UV, per-face UV,
 inflate, mirror, own pivot and rotation), locators. Animations: `loop` true / false / `"hold_on_last_frame"`,
-rotation / position / scale keyframes, `lerp_mode` linear, catmullrom and step, and Molang values using
-numbers, `+ - * /`, parentheses, `math.sin cos abs clamp lerp min max sqrt pow floor ceil round pi`,
-`query.anim_time`, `query.life_time` and `variable.*`. Any other Molang is refused at load.
+rotation / position / scale keyframes (also written `{"vector": [...]}`; `easing` is accepted but not
+applied), `lerp_mode` linear, catmullrom and step, and Molang values using numbers, `+ - * /`, comparisons,
+`&& || !`, `?:`, `??`, parentheses, `;` statements with `return` and `variable.*`/`temp.*` assignments,
+`math.sin cos asin acos atan atan2 abs clamp lerp lerprotate inverse_lerp hermite_blend min max mod sqrt pow
+floor ceil round pi e`, `query.anim_time`, `query.life_time` and `variable.*`. Any other Molang is refused
+at load. For other libraries: `Expr::parse_open`/`parse_animations_open` accept any `query.*` (unknown reads
+0) and `Expr::eval_in`/`sample_channel_in` evaluate through a `MolangEnv`; `parse_channel` parses one channel.
 
 ## API (crate root, `geckolib::`)
 
@@ -117,7 +121,8 @@ frame (and so which way a geo model faces) are derived, not seen in game: expect
   replace vanilla armour (hide `StockLayer::Armor` yourself).
 - Living-entity death tip-over, hurt tint, head look, baby proportions: a replacement renderer gets the
   state but not vanilla's turn; use `GeoEntityRenderer::custom_pose` and `LivingRenderState`.
-- Molang beyond the subset (conditions, ternary, `query.*` other than the two, assignments, structs).
+- Molang beyond the subset (`loop`, `for_each`, `{}`, strings, structs, `math.random*`, `math.ease_*`;
+  in `parse`, `query.*` other than the two). Assignments to `variable.*` only stick through `eval_in`.
 - Animation events (sound, particle, custom instruction keyframes), per-bone additive blending between
   controllers (a later controller overrides an earlier one), animation speed multipliers.
 - Several geometries per file (the first is used), `.geo.json` `format_version` features beyond 1.16

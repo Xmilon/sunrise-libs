@@ -12,14 +12,14 @@ mod store;
 
 pub use anim::{
     Animation, AnimationFile, BoneAnimation, BoneTransform, Keyframe, Lerp, LoopMode, local_time,
-    parse_animations, sample_channel,
+    parse_animations, parse_animations_open, parse_channel, sample_channel, sample_channel_in,
 };
 pub use controller::{
     AnimTarget, AnimatableManager, AnimationController, AnimationState, FindAnimation, PlayState,
     RawAnimation, trigger_cached, with_manager,
 };
 pub use geo::{Bone, Cube, CubeUv, FaceUv, GeoModel, Locator, ParseError, parse_geo};
-pub use molang::{Expr, MolangCtx};
+pub use molang::{Expr, MolangCtx, MolangEnv};
 pub use render::{
     GeoArmorRenderer, GeoBlockRenderer, GeoEntityRenderer, GeoLayer, bake, geo_item_factory, pose,
 };

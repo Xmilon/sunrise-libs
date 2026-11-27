@@ -1,8 +1,10 @@
 //! Bedrock / Blockbench `.animation.json`: keyframes for rotation, position and scale per bone,
 //! linear, catmullrom and step interpolation, Molang values, and the three loop modes.
+//! A keyframe or channel may also be written `{"vector": [x, y, z]}` (Blockbench's GeckoLib plugin);
+//! its `easing`/`easingArgs` are accepted but not applied here (a caller may read them from the JSON).
 use crate::{
     geo::ParseError,
-    molang::{Expr, MolangCtx},
+    molang::{Expr, MolangCtx, MolangEnv},
 };
 use mod_api::serde_json::{self, Value};
 use std::{
@@ -86,33 +88,34 @@ impl BoneTransform {
     }
 }
 
-fn parse_expr(v: &Value) -> Result<Expr, String> {
+fn parse_expr(v: &Value, open: bool) -> Result<Expr, String> {
     match v {
         Value::Number(n) => Ok(Expr::Num(n.as_f64().unwrap_or(0.0))),
+        Value::String(s) if open => Expr::parse_open(s),
         Value::String(s) => Expr::parse(s),
         _ => Err("a keyframe value must be a number or a Molang string".into()),
     }
 }
 
 /// `[x, y, z]`, or one number or string for all three axes.
-fn parse_vec3(v: &Value) -> Result<[Expr; 3], String> {
+fn parse_vec3(v: &Value, open: bool) -> Result<[Expr; 3], String> {
     match v {
         Value::Array(items) if items.len() == 3 => Ok([
-            parse_expr(&items[0])?,
-            parse_expr(&items[1])?,
-            parse_expr(&items[2])?,
+            parse_expr(&items[0], open)?,
+            parse_expr(&items[1], open)?,
+            parse_expr(&items[2], open)?,
         ]),
         Value::Array(_) => Err("a keyframe vector needs 3 values".into()),
         scalar => {
-            let e = parse_expr(scalar)?;
+            let e = parse_expr(scalar, open)?;
             Ok([e.clone(), e.clone(), e])
         }
     }
 }
 
-fn parse_keyframe(time: f64, v: &Value) -> Result<Keyframe, String> {
+fn parse_keyframe(time: f64, v: &Value, open: bool) -> Result<Keyframe, String> {
     let Value::Object(o) = v else {
-        let both = parse_vec3(v)?;
+        let both = parse_vec3(v, open)?;
         return Ok(Keyframe {
             time,
             pre: both.clone(),
@@ -126,10 +129,12 @@ fn parse_keyframe(time: f64, v: &Value) -> Result<Keyframe, String> {
         Some("step") => Lerp::Step,
         Some(other) => return Err(format!("unknown lerp_mode {other:?}")),
     };
-    let (pre, post) = match (o.get("pre"), o.get("post")) {
-        (Some(pre), Some(post)) => (parse_vec3(pre)?, parse_vec3(post)?),
-        (Some(one), None) | (None, Some(one)) => (parse_vec3(one)?, parse_vec3(one)?),
-        (None, None) => return Err("a keyframe object needs pre or post".into()),
+    let (pre, post) = match (o.get("pre"), o.get("post"), o.get("vector")) {
+        (Some(pre), Some(post), _) => (parse_vec3(pre, open)?, parse_vec3(post, open)?),
+        (Some(one), None, _) | (None, Some(one), _) | (None, None, Some(one)) => {
+            (parse_vec3(one, open)?, parse_vec3(one, open)?)
+        }
+        (None, None, None) => return Err("a keyframe object needs pre, post or vector".into()),
     };
     Ok(Keyframe {
         time,
@@ -139,11 +144,17 @@ fn parse_keyframe(time: f64, v: &Value) -> Result<Keyframe, String> {
     })
 }
 
-fn parse_channel(v: &Value) -> Result<Vec<Keyframe>, String> {
+/// One channel (`rotation`, `position`, `scale` or another of the same shape): a time map, or a
+/// bare value or `{"vector": ...}` for one keyframe at 0. `open` parses Molang with
+/// [`Expr::parse_open`]. Keyframes come sorted by time.
+pub fn parse_channel(v: &Value, open: bool) -> Result<Vec<Keyframe>, String> {
     let Value::Object(times) = v else {
         // A bare value is one keyframe at time 0.
-        return Ok(vec![parse_keyframe(0.0, v)?]);
+        return Ok(vec![parse_keyframe(0.0, v, open)?]);
     };
+    if times.contains_key("vector") {
+        return Ok(vec![parse_keyframe(0.0, v, open)?]);
+    }
     let mut frames = Vec::new();
     for (key, value) in times {
         let time: f64 = key
@@ -152,13 +163,13 @@ fn parse_channel(v: &Value) -> Result<Vec<Keyframe>, String> {
         if !time.is_finite() {
             return Err(format!("keyframe time {key:?} is not finite"));
         }
-        frames.push(parse_keyframe(time, value).map_err(|e| format!("keyframe {key}: {e}"))?);
+        frames.push(parse_keyframe(time, value, open).map_err(|e| format!("keyframe {key}: {e}"))?);
     }
     frames.sort_by(|a, b| a.time.total_cmp(&b.time));
     Ok(frames)
 }
 
-fn parse_animation(name: &str, v: &Value) -> Result<Animation, String> {
+fn parse_animation(name: &str, v: &Value, open: bool) -> Result<Animation, String> {
     let o = v.as_object().ok_or("an animation must be an object")?;
     let loop_mode = match o.get("loop") {
         None | Some(Value::Bool(false)) => LoopMode::PlayOnce,
@@ -183,7 +194,7 @@ fn parse_animation(name: &str, v: &Value) -> Result<Animation, String> {
             ("scale", &mut anim.scale),
         ] {
             if let Some(c) = channels.get(key) {
-                *slot = parse_channel(c).map_err(|e| format!("bone {bone:?} {key}: {e}"))?;
+                *slot = parse_channel(c, open).map_err(|e| format!("bone {bone:?} {key}: {e}"))?;
             }
         }
         bones.insert(bone.clone(), anim);
@@ -210,14 +221,24 @@ fn parse_animation(name: &str, v: &Value) -> Result<Animation, String> {
 
 /// Parse one animation file. `file` names it in the error.
 pub fn parse_animations(file: &str, bytes: &[u8]) -> Result<AnimationFile, ParseError> {
+    parse_file(file, bytes, false)
+}
+
+/// Like [`parse_animations`], with Molang parsed by [`Expr::parse_open`]: any `query.*` name is
+/// accepted, for callers that evaluate through a [`MolangEnv`] with [`sample_channel_in`].
+pub fn parse_animations_open(file: &str, bytes: &[u8]) -> Result<AnimationFile, ParseError> {
+    parse_file(file, bytes, true)
+}
+
+fn parse_file(file: &str, bytes: &[u8], open: bool) -> Result<AnimationFile, ParseError> {
     let fail = |e: String| ParseError(format!("{file}: {e}"));
     let root: Value = serde_json::from_slice(bytes).map_err(|e| fail(format!("not JSON: {e}")))?;
     let list = root.get("animations").and_then(Value::as_object);
     let list = list.ok_or_else(|| fail("no animations object".into()))?;
     let mut out = AnimationFile::default();
     for (name, value) in list {
-        let anim =
-            parse_animation(name, value).map_err(|e| fail(format!("animation {name:?}: {e}")))?;
+        let anim = parse_animation(name, value, open)
+            .map_err(|e| fail(format!("animation {name:?}: {e}")))?;
         out.animations.insert(name.clone(), Arc::new(anim));
     }
     Ok(out)
@@ -234,8 +255,12 @@ pub fn local_time(mode: LoopMode, length: f64, elapsed: f64) -> (f64, bool) {
     }
 }
 
-fn eval3(e: &[Expr; 3], ctx: &MolangCtx) -> [f64; 3] {
-    [e[0].eval(ctx), e[1].eval(ctx), e[2].eval(ctx)]
+fn eval3(e: &[Expr; 3], ctx: &MolangCtx, env: &mut dyn MolangEnv) -> [f64; 3] {
+    [
+        e[0].eval_in(ctx, env),
+        e[1].eval_in(ctx, env),
+        e[2].eval_in(ctx, env),
+    ]
 }
 
 fn catmull_rom(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
@@ -250,26 +275,46 @@ fn catmull_rom(p0: f64, p1: f64, p2: f64, p3: f64, t: f64) -> f64 {
 /// that keyframe. A segment steps when it starts on a step keyframe, curves when either end is
 /// catmullrom (the neighbours beyond the ends repeat the end), and is linear otherwise.
 pub fn sample_channel(frames: &[Keyframe], t: f64, ctx: &MolangCtx) -> Option<[f64; 3]> {
+    sample_channel_in(frames, t, ctx, &mut CtxVars(ctx.vars))
+}
+
+/// `ctx.vars` as an environment, as [`Expr::eval`] reads them.
+struct CtxVars<'a>(&'a HashMap<String, f64>);
+
+impl MolangEnv for CtxVars<'_> {
+    fn get_var(&self, name: &str) -> Option<f64> {
+        self.0.get(name).copied()
+    }
+    fn set_var(&mut self, _: &str, _: f64) {}
+}
+
+/// [`sample_channel`], with Molang evaluated by [`Expr::eval_in`] through `env`.
+pub fn sample_channel_in(
+    frames: &[Keyframe],
+    t: f64,
+    ctx: &MolangCtx,
+    env: &mut dyn MolangEnv,
+) -> Option<[f64; 3]> {
     let (first, last) = (frames.first()?, frames.last()?);
     if t <= first.time {
-        return Some(eval3(&first.post, ctx));
+        return Some(eval3(&first.post, ctx, env));
     }
     if t >= last.time {
-        return Some(eval3(&last.pre, ctx));
+        return Some(eval3(&last.pre, ctx, env));
     }
     let i = frames.iter().rposition(|k| k.time <= t)?;
     let (a, b) = (&frames[i], &frames[i + 1]);
-    let (va, vb) = (eval3(&a.post, ctx), eval3(&b.pre, ctx));
+    let (va, vb) = (eval3(&a.post, ctx, env), eval3(&b.pre, ctx, env));
     let alpha = (t - a.time) / (b.time - a.time);
     Some(match (a.lerp, b.lerp) {
         (Lerp::Step, _) => va,
         (Lerp::Catmullrom, _) | (_, Lerp::Catmullrom) => {
             let before = if i > 0 {
-                eval3(&frames[i - 1].post, ctx)
+                eval3(&frames[i - 1].post, ctx, env)
             } else {
                 va
             };
-            let after = frames.get(i + 2).map_or(vb, |k| eval3(&k.pre, ctx));
+            let after = frames.get(i + 2).map_or(vb, |k| eval3(&k.pre, ctx, env));
             std::array::from_fn(|n| catmull_rom(before[n], va[n], vb[n], after[n], alpha))
         }
         _ => std::array::from_fn(|n| va[n] + (vb[n] - va[n]) * alpha),
@@ -419,6 +464,64 @@ mod tests {
         assert_eq!(t.rotation, [10.0, 5.0, 0.0]);
         assert_eq!(t.position, [0.0, 3.0, 0.0]);
         assert_eq!(t.scale, [2.0; 3]);
+    }
+
+    #[test]
+    fn vector_keyframes_channels_and_easing_are_accepted() {
+        let src = r#"{"animations": {"a": {"bones": {"b": {
+            "rotation": {"vector": [0, "math.sin(q.anim_time * 90) * 45", 0]},
+            "position": {"0": {"vector": [0, 0, 0]}, "1": {"vector": [0, 4, 0], "easing": "easeInOutSine", "easingArgs": [1]}},
+            "scale": {"0": {"vector": 2, "lerp_mode": "step"}}
+        }}}}}"#;
+        let file = parse_animations("ns:v", src.as_bytes()).unwrap();
+        let b = &file.animations["a"].bones["b"];
+        assert_eq!(b.rotation.len(), 1);
+        assert_eq!(b.rotation[0].time, 0.0);
+        assert_eq!(b.position.len(), 2);
+        assert_eq!(b.scale[0].lerp, Lerp::Step);
+        let t = file.animations["a"].sample(1.0, 0.0, &HashMap::new())["b"];
+        assert_eq!(t.rotation, [0.0, 45.0, 0.0]);
+        assert_eq!(t.position, [0.0, 4.0, 0.0]);
+        assert_eq!(t.scale, [2.0; 3]);
+        // pre/post still win over vector.
+        let both = serde_json::json!({"pre": [1, 1, 1], "post": [2, 2, 2], "vector": [3, 3, 3]});
+        let k = &parse_channel(&serde_json::json!({"0": both}), false).unwrap()[0];
+        assert_eq!(
+            (k.pre[0].clone(), k.post[0].clone()),
+            (Expr::Num(1.0), Expr::Num(2.0))
+        );
+    }
+
+    #[test]
+    fn open_files_take_any_query_and_sample_through_an_env() {
+        let src = r#"{"animations": {"a": {"bones": {"b": {"rotation": ["q.ground_speed * 10", "v.k = 3; return v.k;", 0]}}}}}"#;
+        assert!(parse_animations("ns:o", src.as_bytes()).is_err());
+        let file = parse_animations_open("ns:o", src.as_bytes()).unwrap();
+        struct Env(HashMap<String, f64>);
+        impl MolangEnv for Env {
+            fn query(&self, name: &str) -> Option<f64> {
+                (name == "ground_speed").then_some(0.5)
+            }
+            fn get_var(&self, name: &str) -> Option<f64> {
+                self.0.get(name).copied()
+            }
+            fn set_var(&mut self, name: &str, value: f64) {
+                self.0.insert(name.into(), value);
+            }
+        }
+        let vars = HashMap::new();
+        let ctx = MolangCtx {
+            anim_time: 0.0,
+            life_time: 0.0,
+            vars: &vars,
+        };
+        let mut env = Env(HashMap::new());
+        let frames = &file.animations["a"].bones["b"].rotation;
+        assert_eq!(
+            sample_channel_in(frames, 0.0, &ctx, &mut env),
+            Some([5.0, 3.0, 0.0])
+        );
+        assert_eq!(env.0["k"], 3.0);
     }
 
     #[test]
