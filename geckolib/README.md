@@ -81,6 +81,24 @@ geckolib::geo_item_factory(controllers))` in `register_special_model_renderer`, 
 Armour: `event.layers.add(LayerTarget::Player(PlayerModel::Wide), Arc::new(GeoArmorRenderer::new(..)))`
 in `register_entity_layers`; bones named `head body right_arm left_arm right_leg left_leg` copy the worn body's rotations.
 
+## 2D icon, 3D in hand
+
+A flat sprite in the GUI and the geo model everywhere else (hand, ground, item frame) is vanilla's
+`minecraft:select` on `minecraft:display_context`; GeckoLib's special model is the fallback. Checked in game:
+the sprite shows in the inventory and hotbar, the animated geo model in first and third person, dropped and in a frame.
+
+```json
+{"model": {"type": "minecraft:select", "property": "minecraft:display_context",
+  "cases": [{"when": "gui", "model": {"type": "minecraft:model", "model": "mymod:item/gecko_icon"}}],
+  "fallback": {"type": "minecraft:special", "base": "mymod:item/gecko",
+    "model": {"type": "mymod:geo", "model": "mymod:gecko", "texture": "mymod:item/gecko"}}}}
+```
+
+`mymod:item/gecko_icon` is a normal `minecraft:item/generated` model of the 16x16 sprite. The `display` block of the
+`base` model (`mymod:item/gecko`) sets the size and angle per context (`firstperson_righthand`, `thirdperson_righthand`,
+`ground`, `fixed`, `gui`); GeckoLib adds no scale of its own. A base of `minecraft:item/generated` carries its 0.68 hand scale,
+so a two-block geo model looks about 1.5 blocks in hand: give the base your own `display` to shrink it.
+
 ## Out of scope (and the missing hook)
 
 Written against the SDK and checked, not run. Sign conventions of geo rotation and position in the model
