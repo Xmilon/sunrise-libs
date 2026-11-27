@@ -1,0 +1,2 @@
+summary = "PAL-style player animation controllers, Molang and Emotecraft support"
+description = "Player Animation Library is a library for mod authors. It plays animations on player models through controllers with state handlers, in priority layers, loads PAL / GeckoLib JSON with Molang and legacy Emotecraft JSON, and adds fades, speed, mirroring, chaining and keyframe events. It does nothing until another mod uses it."

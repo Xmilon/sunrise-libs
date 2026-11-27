@@ -1,0 +1,8 @@
+Player Animation Library for Sunrise
+
+Design by zigythebird (PlayerAnimationLibrary, MIT, https://github.com/ZigyTheBird/PlayerAnimationLibrary),
+recreated for Sunrise. The public API and the animation file format follow PAL's public documentation
+(https://docs.zigythebird.com). No PAL source code, jar or Java was read.
+
+PAL itself builds on KosmX's playerAnimator (MIT) and the Emotecraft format; the sibling Sunrise
+library `playeranimator` provides the layer stack and the legacy loader used here.
