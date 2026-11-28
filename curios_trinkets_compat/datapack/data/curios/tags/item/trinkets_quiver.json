@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "trinkets:slot_legs_quiver",
+      "required": false
+    }
+  ]
+}

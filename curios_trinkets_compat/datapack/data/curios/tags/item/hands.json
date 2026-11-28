@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "beachparty:swim_wings",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "things:arm_extender",
+      "required": false
+    },
+    {
+      "id": "things:broken_watch",
+      "required": false
+    },
+    {
+      "id": "things:mining_gloves",
+      "required": false
+    },
+    {
+      "id": "things:riot_gauntlet",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_hand_glove",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "candlelight:gold_ring",
+      "required": false
+    },
+    {
+      "id": "hexalia:green_omen",
+      "required": false
+    },
+    {
+      "id": "hexalia:moonward_ring",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_hand_ring",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_offhand_ring",
+      "required": false
+    }
+  ]
+}

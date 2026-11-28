@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "beachparty:crocs",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "things:enchanted_wax_gland",
+      "required": false
+    },
+    {
+      "id": "things:rabbit_foot_charm",
+      "required": false
+    },
+    {
+      "id": "things:shock_absorber",
+      "required": false
+    },
+    {
+      "id": "things:socks",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_feet_shoes",
+      "required": false
+    }
+  ]
+}

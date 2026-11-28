@@ -1,0 +1,37 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "hexalia:sage_pendant",
+      "required": false
+    },
+    {
+      "id": "hexalia:seafoam_talisman",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "things:hades_crystal",
+      "required": false
+    },
+    {
+      "id": "things:luck_of_the_irish",
+      "required": false
+    },
+    {
+      "id": "things:moss_necklace",
+      "required": false
+    },
+    {
+      "id": "things:placebo",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_chest_necklace",
+      "required": false
+    }
+  ]
+}

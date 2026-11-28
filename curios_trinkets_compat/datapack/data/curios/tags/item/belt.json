@@ -1,0 +1,45 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "beachparty:bikini",
+      "required": false
+    },
+    {
+      "id": "beachparty:rubber_ring_axolotl",
+      "required": false
+    },
+    {
+      "id": "beachparty:rubber_ring_blue",
+      "required": false
+    },
+    {
+      "id": "beachparty:rubber_ring_pelican",
+      "required": false
+    },
+    {
+      "id": "beachparty:rubber_ring_pink",
+      "required": false
+    },
+    {
+      "id": "beachparty:rubber_ring_stripped",
+      "required": false
+    },
+    {
+      "id": "beachparty:trunks",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "things:ender_pouch",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_legs_belt",
+      "required": false
+    }
+  ]
+}

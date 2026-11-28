@@ -1,0 +1,121 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "beachparty:beach_hat",
+      "required": false
+    },
+    {
+      "id": "beachparty:sunglasses",
+      "required": false
+    },
+    {
+      "id": "clutter:beach_hat",
+      "required": false
+    },
+    {
+      "id": "clutter:beret",
+      "required": false
+    },
+    {
+      "id": "clutter:butterfly_wings",
+      "required": false
+    },
+    {
+      "id": "clutter:cap",
+      "required": false
+    },
+    {
+      "id": "clutter:chicken_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:cow_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:cowboy_hat",
+      "required": false
+    },
+    {
+      "id": "clutter:crown",
+      "required": false
+    },
+    {
+      "id": "clutter:ender_dragon_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:fox_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:ocelot_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:panda_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:pig_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:propeller_cap",
+      "required": false
+    },
+    {
+      "id": "clutter:sheep_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:silver_tiara",
+      "required": false
+    },
+    {
+      "id": "clutter:snow_fox_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:squid_plushie",
+      "required": false
+    },
+    {
+      "id": "clutter:tiara",
+      "required": false
+    },
+    {
+      "id": "clutter:top_hat",
+      "required": false
+    },
+    {
+      "id": "clutter:viking_helmet",
+      "required": false
+    },
+    {
+      "id": "create:goggles",
+      "required": false
+    },
+    {
+      "id": "hexalia:earplugs",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "things:monocle",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_head_face",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_head_hat",
+      "required": false
+    }
+  ]
+}

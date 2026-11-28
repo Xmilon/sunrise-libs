@@ -1,0 +1,53 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "biomemakeover:enchanted_totem",
+      "required": false
+    },
+    {
+      "id": "friendsandfoes:totem_of_freezing",
+      "required": false
+    },
+    {
+      "id": "friendsandfoes:totem_of_illusion",
+      "required": false
+    },
+    {
+      "id": "fwaystones:void_totem",
+      "required": false
+    },
+    {
+      "id": "hexalia:witchheart_cluster",
+      "required": false
+    },
+    {
+      "id": "hexalia:wyrd_feather",
+      "required": false
+    },
+    {
+      "id": "minecraft:totem_of_undying",
+      "required": false
+    },
+    {
+      "id": "netheriteextras:totem_of_neverdying",
+      "required": false
+    },
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_charm_charm",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_chest_charm",
+      "required": false
+    },
+    {
+      "id": "voidtotem:totem_of_void_undying",
+      "required": false
+    }
+  ]
+}

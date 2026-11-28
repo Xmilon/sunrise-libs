@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "things:agglomeration",
+      "required": false
+    },
+    {
+      "id": "trinketlantern:carry_lantern",
+      "required": false
+    },
+    {
+      "id": "trinketlantern:carry_lantern_waterproof",
+      "required": false
+    },
+    {
+      "id": "trinketlantern:carry_soul_lantern",
+      "required": false
+    },
+    {
+      "id": "trinketlantern:carry_soul_lantern_waterproof",
+      "required": false
+    },
+    {
+      "id": "trinkets:slot_legs_lantern",
+      "required": false
+    }
+  ]
+}

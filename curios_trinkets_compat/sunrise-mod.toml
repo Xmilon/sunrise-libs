@@ -1,0 +1,16 @@
+id = "curios_trinkets_compat"
+name = "curios trinkets compat"
+version = "0.1.0"
+description = "Merges Trinkets' slots into Curios' slots: one storage, every accessory fits either way."
+authors = ["Xmilon"]
+license = "MIT"
+# A native mod: Rust in src/, compiled by `cargo sunrise-mod build` against the game build [native] pins, beside data/ and assets/.
+side = "both"
+
+[dependencies]
+curios = "^0.1"
+trinkets = ">=0.6.0"
+
+[native]
+game = "26.3"
+sunrise = "ba1f24e4ad41246b558230aa665539dc768b1287"
