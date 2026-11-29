@@ -1,6 +1,6 @@
 id = "playeranimator"
 name = "Player Animator"
-version = "0.1.0"
+version = "0.1.1"
 description = "A library for mod authors: keyframe animation layers for player models, with easing, mirroring, speed and fades, the Emotecraft JSON format, and a server-to-client play payload."
 authors = ["KosmX", "Xmilon"]
 license = "MIT"
