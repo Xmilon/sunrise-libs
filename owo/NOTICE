@@ -1,0 +1,9 @@
+oωo for Sunrise
+
+This mod recreates the design of owo-lib (https://github.com/wisp-forest/owo-lib, MIT licence,
+by glisco and the Wisp Forest team): the owo-ui layout tree, components, XML UI models and HUD.
+The idea, the names of its concepts and its public API are theirs.
+
+The package icon (icon.png) is the owo-lib logo from that repository,
+src/main/resources/assets/owo/icon.png, used under the MIT licence of owo-lib.
+Copyright (c) 2021 owo-lib authors.

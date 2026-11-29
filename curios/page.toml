@@ -10,3 +10,15 @@ A library of accessory slots for other mods' items: head, necklace, back, body, 
 A port of Curios API by C4, under the LGPL-3.0-or-later.
 """
 categories = ["equipment", "library"]
+
+[[screenshots]]
+path = "page/inventory.png"
+caption = "The Curios button beside the player in the inventory"
+
+[[screenshots]]
+path = "page/slot-panel.png"
+caption = "The slot panel to the left of the inventory"
+
+[[screenshots]]
+path = "page/render-toggle.png"
+caption = "A slot's toggle hides its item on the player"

@@ -2,7 +2,7 @@
 name: Sunrise release
 on:
   push:
-    tags: ['v*']
+    tags: ['curios/v*']
 permissions: {}
 jobs:
   release:
@@ -12,4 +12,4 @@ jobs:
       attestations: write
     uses: sunrise-org/sunrise-mods/.github/workflows/release.yml@release-v1
     with:
-      path: .
+      path: curios

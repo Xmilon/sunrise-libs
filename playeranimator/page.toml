@@ -1,9 +1,12 @@
 summary = "Keyframe animation layers for player models, Emotecraft JSON format"
 description = "Player Animator is a library for mod authors. It plays keyframe animations on player models, local and remote, stacks them in priority layers, and loads Emotecraft JSON files from resource packs. Easing, mirroring, speed and fades are built in, and a server mod can start an animation on every nearby player. It does nothing until another mod uses it."
 
-# Optional: choose up to eight categories from the Sunrise mod registry.
-# categories = ["utility"]
+categories = ["library"]
 
-# [[screenshots]]
-# path = "page/screenshot.png"
-# caption = "What the screenshot shows"
+[[screenshots]]
+path = "page/idle.png"
+caption = "A player standing in the idle pose"
+
+[[screenshots]]
+path = "page/wave.png"
+caption = "The same player playing a wave animation"

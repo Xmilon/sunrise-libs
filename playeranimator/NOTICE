@@ -1,0 +1,8 @@
+Player Animator for Sunrise
+
+This mod recreates the design of playerAnimator (https://github.com/KosmX/minecraftPlayerAnimator,
+MIT licence, by KosmX and contributors): keyframe animation layers for player models and the
+Emotecraft JSON format. The idea, the names of its concepts and its public API are theirs.
+
+The package icon (icon.png) is the playerAnimator icon from that repository, scaled down
+to 256x256, used under its MIT licence. Copyright (c) 2022 KosmX.
