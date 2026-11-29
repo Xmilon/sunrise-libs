@@ -9,6 +9,11 @@
       "type": "directory",
       "source": "slot",
       "prefix": "slot/"
+    },
+    {
+      "type": "single",
+      "resource": "minecraft:gui/container/inventory",
+      "sprite": "curios:vanilla_inventory"
     }
   ]
 }

@@ -9,7 +9,8 @@
 //!   `{stacks: [...], cosmetics: [...], renders: [...]}` (an empty slot is an empty compound), saved with the player,
 //!   kept through death (the death rules take out what drops) and synced to the player and to who sees them.
 //! - The UI: Curios' button on the player's inventory screen (or G) asks the server to open the Curios screen, a mod
-//!   menu ([`menu`], [`ui`]) with real, menu-owned slots in a panel left of the inventory; the game's own click engine
+//!   menu ([`menu`], [`ui`]) laid out as the vanilla inventory (armour, player, off hand, 2x2 crafting) with the curio
+//!   slots in a panel left of it; its slots are backed by the player's items handler, the game's own click engine
 //!   does every click and shift-click, and each change is written to the attachment in the same click.
 //! - Mods depending on `curios` use [`CuriosApi`], [`register_curio_item`], [`register_renderer`],
 //!   [`register_slot_backend`] and the events [`CurioChange`], [`CurioCanEquip`], [`CurioDrops`] and [`SlotModifiers`].
@@ -25,17 +26,17 @@ pub use data::{DropRule, SlotType};
 use inventory::{Fate, Stored};
 use mod_api::Event as _;
 use mod_api::{
-    AttachmentCodec, AttachmentDescriptor, AttachmentKey, AttributeModifier, AttributeOperation,
-    BlockEntityDrawContext, ClientHost, ClientTickPostEvent, Compound, EntityRenderLayer,
-    EntityRenderState, FileToIdConverter, Flow, FrameModel, Hand, Holder, Hooks, Host, HostSide,
-    IPayloadContext, IPayloadHandler, Identifier, InputKeyEvent, InteractionResult, ItemKey,
-    ItemResource, ItemStack, ItemTooltipEvent, KeyAction, KeyRegistration, LayerTarget,
-    LivingDeathEvent, PayloadBytes, PayloadHandleError, PayloadId, PlayerLoggedInEvent,
-    PlayerModel, PlayerRef, PlayerRespawnedEvent, Registrar, RegistrationContext,
-    RegisterEntityLayersEvent, ReloadContext, RenderPlayerPreEvent, RightClickItemEvent,
-    ScreenInitPostEvent, ServerHost, ServerReloadContext,
-    ServerReloadListener, ServerTickEvent, ServerTickPhase, StockLayerDraw, Tag, TagsUpdateCause,
-    TagsUpdatedEvent, AddServerReloadListenersEvent, EndermanAngerEvent, ReloadResourceError,
+    AddServerReloadListenersEvent, AttachmentCodec, AttachmentDescriptor, AttachmentKey,
+    AttributeModifier, AttributeOperation, BlockEntityDrawContext, ClientHost, ClientTickPostEvent,
+    Compound, EndermanAngerEvent, EntityRenderLayer, EntityRenderState, FileToIdConverter, Flow,
+    FrameModel, Hand, Holder, Hooks, Host, HostSide, IPayloadContext, IPayloadHandler, Identifier,
+    InputKeyEvent, InteractionResult, ItemKey, ItemResource, ItemStack, ItemTooltipEvent,
+    KeyAction, KeyRegistration, LayerTarget, LivingDeathEvent, PayloadBytes, PayloadHandleError,
+    PayloadId, PlayerLoggedInEvent, PlayerModel, PlayerRef, PlayerRespawnedEvent,
+    RegisterEntityLayersEvent, Registrar, RegistrationContext, ReloadContext, ReloadResourceError,
+    RenderPlayerPreEvent, RightClickItemEvent, ScreenInitPostEvent, ServerHost,
+    ServerReloadContext, ServerReloadListener, ServerTickEvent, ServerTickPhase, StockLayerDraw,
+    Tag, TagsUpdateCause, TagsUpdatedEvent,
 };
 
 /// The id of the worn-stacks attachment.
@@ -61,9 +62,23 @@ pub trait CurioBehaviour: Send + Sync {
     /// Each server tick while worn (not in a cosmetic slot).
     fn curio_tick(&self, _host: &mut dyn ServerHost, _slot: &SlotContext, _stack: &ItemStack) {}
     /// Put on: `previous` is what the slot held.
-    fn on_equip(&self, _host: &mut dyn ServerHost, _slot: &SlotContext, _previous: Option<&ItemStack>, _stack: &ItemStack) {}
+    fn on_equip(
+        &self,
+        _host: &mut dyn ServerHost,
+        _slot: &SlotContext,
+        _previous: Option<&ItemStack>,
+        _stack: &ItemStack,
+    ) {
+    }
     /// Taken off: `next` is what the slot holds now.
-    fn on_unequip(&self, _host: &mut dyn ServerHost, _slot: &SlotContext, _next: Option<&ItemStack>, _stack: &ItemStack) {}
+    fn on_unequip(
+        &self,
+        _host: &mut dyn ServerHost,
+        _slot: &SlotContext,
+        _next: Option<&ItemStack>,
+        _stack: &ItemStack,
+    ) {
+    }
     fn can_equip(&self, _slot: &SlotContext, _stack: &ItemStack) -> bool {
         true
     }
@@ -72,7 +87,11 @@ pub trait CurioBehaviour: Send + Sync {
     }
     /// Attribute modifiers while worn: `(attribute id, modifier)`. The attribute `curios:<slot id>` adds or removes
     /// slots of that type (the amount, rounded; Curios' slot modifiers); any other is put on the wearer.
-    fn attribute_modifiers(&self, _slot: &SlotContext, _stack: &ItemStack) -> Vec<(String, AttributeModifier)> {
+    fn attribute_modifiers(
+        &self,
+        _slot: &SlotContext,
+        _stack: &ItemStack,
+    ) -> Vec<(String, AttributeModifier)> {
         Vec::new()
     }
     /// Whether a right click with the item wears it in the first empty slot that takes it.
@@ -120,7 +139,13 @@ pub trait SlotBackend: Send + Sync {
     fn len(&self, host: &mut dyn Host, player: u128) -> usize;
     fn get(&self, host: &mut dyn Host, player: u128, index: usize) -> Option<ItemStack>;
     /// Writes a slot; false when refused.
-    fn set(&self, host: &mut dyn ServerHost, player: u128, index: usize, stack: Option<ItemStack>) -> bool;
+    fn set(
+        &self,
+        host: &mut dyn ServerHost,
+        player: u128,
+        index: usize,
+        stack: Option<ItemStack>,
+    ) -> bool;
     /// Whether `stack` may be put in slot `index` by hand in the Curios screen, which asks before a click.
     fn accepts(&self, _host: &dyn Host, _player: u128, _index: usize, _stack: &ItemStack) -> bool {
         true
@@ -137,15 +162,25 @@ static RENDERERS: Registry<ItemKey, Arc<dyn CurioRenderer>> = RwLock::new(None);
 static BACKENDS: Registry<String, Arc<dyn SlotBackend>> = RwLock::new(None);
 
 fn read<K: std::hash::Hash + Eq, V: Clone>(r: &Registry<K, V>, k: &K) -> Option<V> {
-    r.read().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(k).cloned()
+    r.read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()?
+        .get(k)
+        .cloned()
 }
 
 fn any<K, V>(r: &Registry<K, V>) -> bool {
-    r.read().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|m| !m.is_empty())
+    r.read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .is_some_and(|m| !m.is_empty())
 }
 
 fn insert<K: std::hash::Hash + Eq, V>(r: &Registry<K, V>, k: K, v: V) {
-    r.write().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).insert(k, v);
+    r.write()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(k, v);
 }
 
 /// Gives `item` a curio behaviour (Curios' `CuriosApi.registerCurio`); the last registration wins.
@@ -232,13 +267,22 @@ impl CuriosApi {
     /// The curios of the player `entity` (a UUID), or None when the player has no slots or isn't loaded here.
     pub fn inventory(host: &mut dyn Host, entity: u128) -> Option<CuriosInventory> {
         let key = inv_key()?;
-        let raw = key.get_existing(host, Holder::Player(entity), |c| c.cloned()).ok().flatten()?;
+        let raw = key
+            .get_existing(host, Holder::Player(entity), |c| c.cloned())
+            .ok()
+            .flatten()?;
         let order: Vec<String> = slot_order(&raw);
         let ids: Vec<&str> = order.iter().map(String::as_str).collect();
         let reader: &mut dyn Host = host;
         let slots = inventory::gather(
             &ids,
-            |id| decode_slot(&raw, id).stacks.iter().map(|c| c.as_ref().and_then(|c| ItemStack::from_nbt(&*reader, c))).collect(),
+            |id| {
+                decode_slot(&raw, id)
+                    .stacks
+                    .iter()
+                    .map(|c| c.as_ref().and_then(|c| ItemStack::from_nbt(&*reader, c)))
+                    .collect()
+            },
             |_| None,
         );
         // Backends are asked after, with the host free again.
@@ -271,7 +315,10 @@ impl CuriosInventory {
     }
 
     pub fn stacks(&self, id: &str) -> &[Option<ItemStack>] {
-        self.slots.iter().find(|(s, _)| s == id).map_or(&[], |(_, v)| v.as_slice())
+        self.slots
+            .iter()
+            .find(|(s, _)| s == id)
+            .map_or(&[], |(_, v)| v.as_slice())
     }
 
     pub fn slot_count(&self, id: &str) -> usize {
@@ -282,7 +329,12 @@ impl CuriosInventory {
         self.slots.iter().flat_map(move |(id, v)| {
             v.iter().enumerate().filter_map(move |(i, s)| {
                 Some(SlotResult {
-                    slot: SlotContext { slot: id.clone(), index: i as u32, entity: self.entity, cosmetic: false },
+                    slot: SlotContext {
+                        slot: id.clone(),
+                        index: i as u32,
+                        entity: self.entity,
+                        cosmetic: false,
+                    },
                     stack: s.clone()?,
                 })
             })
@@ -303,8 +355,16 @@ impl CuriosInventory {
 
     /// Writes slot `index` of `id` (a backend's, or the attachment, synced), with the equip and unequip callbacks
     /// and [`CurioChange`]; false when there is no such slot.
-    pub fn set_stack(&mut self, host: &mut dyn ServerHost, id: &str, index: usize, stack: Option<ItemStack>) -> bool {
-        if index >= self.slot_count(id) || !write_slot(host, self.entity, id, index, false, stack.clone(), false) {
+    pub fn set_stack(
+        &mut self,
+        host: &mut dyn ServerHost,
+        id: &str,
+        index: usize,
+        stack: Option<ItemStack>,
+    ) -> bool {
+        if index >= self.slot_count(id)
+            || !write_slot(host, self.entity, id, index, false, stack.clone(), false)
+        {
             return false;
         }
         if let Some((_, v)) = self.slots.iter_mut().find(|(s, _)| s == id) {
@@ -350,33 +410,52 @@ pub(crate) fn decode_slot(raw: &Compound, id: &str) -> Stored<Compound> {
     Stored {
         stacks: stacks("stacks"),
         cosmetics: stacks("cosmetics"),
-        renders: list(c.get(&"renders".into())).iter().map(|t| !matches!(t, Tag::Byte(0))).collect(),
+        renders: list(c.get(&"renders".into()))
+            .iter()
+            .map(|t| !matches!(t, Tag::Byte(0)))
+            .collect(),
     }
 }
 
 pub(crate) fn encode_slot(s: &Stored<Compound>) -> Tag {
-    let l = |v: &[Option<Compound>]| Tag::List(v.iter().map(|c| Tag::Compound(c.clone().unwrap_or_default())).collect());
+    let l = |v: &[Option<Compound>]| {
+        Tag::List(
+            v.iter()
+                .map(|c| Tag::Compound(c.clone().unwrap_or_default()))
+                .collect(),
+        )
+    };
     Tag::compound([
         ("stacks", l(&s.stacks)),
         ("cosmetics", l(&s.cosmetics)),
-        ("renders", Tag::List(s.renders.iter().map(|r| Tag::Byte(*r as i8)).collect())),
+        (
+            "renders",
+            Tag::List(s.renders.iter().map(|r| Tag::Byte(*r as i8)).collect()),
+        ),
     ])
 }
 
 /// The slot ids of an attachment value, in GUI order (its `order` list, written with it).
 fn slot_order(raw: &Compound) -> Vec<String> {
     match raw.get(&"order".into()) {
-        Some(Tag::List(l)) => l.iter().filter_map(|t| match t {
-            Tag::String(s) => Some(s.to_string_lossy()),
-            _ => None,
-        }).collect(),
+        Some(Tag::List(l)) => l
+            .iter()
+            .filter_map(|t| match t {
+                Tag::String(s) => Some(s.to_string_lossy()),
+                _ => None,
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
 
 fn load(host: &mut dyn Host, uuid: u128) -> Compound {
     inv_key()
-        .and_then(|k| k.get_existing(host, Holder::Player(uuid), |c| c.cloned()).ok().flatten())
+        .and_then(|k| {
+            k.get_existing(host, Holder::Player(uuid), |c| c.cloned())
+                .ok()
+                .flatten()
+        })
         .unwrap_or_default()
 }
 
@@ -390,7 +469,14 @@ fn save(host: &mut dyn ServerHost, uuid: u128, raw: Compound) -> bool {
 }
 
 /// The stack in a slot, from a backend or the attachment; Err(()) when the slot holds an item the game can't make.
-fn get_slot(host: &mut dyn Host, uuid: u128, raw: &Compound, id: &str, index: usize, cosmetic: bool) -> Result<Option<ItemStack>, ()> {
+fn get_slot(
+    host: &mut dyn Host,
+    uuid: u128,
+    raw: &Compound,
+    id: &str,
+    index: usize,
+    cosmetic: bool,
+) -> Result<Option<ItemStack>, ()> {
     if !cosmetic && let Some(b) = read(&BACKENDS, &id.to_owned()) {
         return Ok(b.get(host, uuid, index));
     }
@@ -404,7 +490,15 @@ fn get_slot(host: &mut dyn Host, uuid: u128, raw: &Compound, id: &str, index: us
 
 /// Writes one slot, runs the unequip and equip callbacks, re-reads the slot counts when modifiers changed, and posts
 /// [`CurioChange`].
-fn write_slot(host: &mut dyn ServerHost, uuid: u128, id: &str, index: usize, cosmetic: bool, stack: Option<ItemStack>, from_menu: bool) -> bool {
+fn write_slot(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    id: &str,
+    index: usize,
+    cosmetic: bool,
+    stack: Option<ItemStack>,
+    from_menu: bool,
+) -> bool {
     // The open Curios screen would show the old stack (and let it be taken again): close it on a write it did not make.
     if !from_menu {
         menu::close_for(host, uuid);
@@ -419,7 +513,11 @@ fn write_slot(host: &mut dyn ServerHost, uuid: u128, id: &str, index: usize, cos
         }
     } else {
         let mut s = decode_slot(&raw, id);
-        let v = if cosmetic { &mut s.cosmetics } else { &mut s.stacks };
+        let v = if cosmetic {
+            &mut s.cosmetics
+        } else {
+            &mut s.stacks
+        };
         let Some(slot) = v.get_mut(index) else {
             return false;
         };
@@ -436,11 +534,23 @@ fn write_slot(host: &mut dyn ServerHost, uuid: u128, id: &str, index: usize, cos
 }
 
 /// What follows a change of a (non-cosmetic) slot: the old item's callbacks and modifiers off, the new one's on.
-fn changed(host: &mut dyn ServerHost, uuid: u128, id: &str, index: usize, from: Option<&ItemStack>, to: Option<&ItemStack>) {
+fn changed(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    id: &str,
+    index: usize,
+    from: Option<&ItemStack>,
+    to: Option<&ItemStack>,
+) {
     if from.is_none() && to.is_none() {
         return;
     }
-    let ctx = SlotContext { slot: id.to_owned(), index: index as u32, entity: uuid, cosmetic: false };
+    let ctx = SlotContext {
+        slot: id.to_owned(),
+        index: index as u32,
+        entity: uuid,
+        cosmetic: false,
+    };
     let mut slots_changed = false;
     let living = host.player(uuid).map(|p| p.entity());
     if let Some(old) = from
@@ -463,11 +573,18 @@ fn changed(host: &mut dyn ServerHost, uuid: u128, id: &str, index: usize, from: 
             if attr.starts_with("curios:") {
                 slots_changed = true;
             } else if let Some(l) = living.and_then(|e| host.living(e)) {
-                let _ = l.add_attribute_modifier(host, &attr, m, mod_api::ModifierLifetime::Transient);
+                let _ =
+                    l.add_attribute_modifier(host, &attr, m, mod_api::ModifierLifetime::Transient);
             }
         }
     }
-    let mut event = CurioChange { entity: uuid, slot: id.to_owned(), index: index as u32, from: from.cloned(), to: to.cloned() };
+    let mut event = CurioChange {
+        entity: uuid,
+        slot: id.to_owned(),
+        index: index as u32,
+        from: from.cloned(),
+        to: to.cloned(),
+    };
     host.post(&mut event);
     if slots_changed {
         lock(&shared().refresh).push(uuid);
@@ -504,10 +621,12 @@ fn shared() -> &'static Shared {
 /// The slot types a player gets, in GUI order.
 fn player_types(host: &dyn Host) -> Vec<SlotType> {
     let d = shared().data.read().unwrap_or_else(|e| e.into_inner());
-    data::slots_for(&d.entities, &d.types, "minecraft:player", |tag| host.entity_type_in_tag("minecraft:player", tag))
-        .into_iter()
-        .cloned()
-        .collect()
+    data::slots_for(&d.entities, &d.types, "minecraft:player", |tag| {
+        host.entity_type_in_tag("minecraft:player", tag)
+    })
+    .into_iter()
+    .cloned()
+    .collect()
 }
 
 /// Whether `stack` fits slot type `slot` by its validators (tags) among `types`.
@@ -525,10 +644,29 @@ fn fits_slot(host: &dyn Host, types: &[SlotType], slot: &SlotType, stack: &ItemS
 }
 
 /// Whether `stack` may go in slot `index` of `slot`: tags, the item's behaviour, then [`CurioCanEquip`].
-fn can_equip(host: &mut dyn ServerHost, uuid: u128, types: &[SlotType], slot: &SlotType, index: usize, stack: &ItemStack) -> bool {
-    let ctx = SlotContext { slot: slot.id.clone(), index: index as u32, entity: uuid, cosmetic: false };
-    let mut allowed = fits_slot(&*host, types, slot, stack) && behaviour(stack).is_none_or(|b| b.can_equip(&ctx, stack));
-    let mut event = CurioCanEquip { entity: uuid, slot: slot.id.clone(), index: index as u32, stack: stack.clone(), allowed };
+fn can_equip(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    types: &[SlotType],
+    slot: &SlotType,
+    index: usize,
+    stack: &ItemStack,
+) -> bool {
+    let ctx = SlotContext {
+        slot: slot.id.clone(),
+        index: index as u32,
+        entity: uuid,
+        cosmetic: false,
+    };
+    let mut allowed = fits_slot(&*host, types, slot, stack)
+        && behaviour(stack).is_none_or(|b| b.can_equip(&ctx, stack));
+    let mut event = CurioCanEquip {
+        entity: uuid,
+        slot: slot.id.clone(),
+        index: index as u32,
+        stack: stack.clone(),
+        allowed,
+    };
     host.post(&mut event);
     allowed = event.allowed;
     allowed
@@ -560,7 +698,12 @@ fn refresh(host: &mut dyn ServerHost, uuid: u128) {
             let Some(b) = behaviour(&stack) else {
                 continue;
             };
-            let ctx = SlotContext { slot: id.clone(), index: i as u32, entity: uuid, cosmetic: false };
+            let ctx = SlotContext {
+                slot: id.clone(),
+                index: i as u32,
+                entity: uuid,
+                cosmetic: false,
+            };
             for (attr, m) in b.attribute_modifiers(&ctx, &stack) {
                 if let Some(slot) = attr.strip_prefix("curios:")
                     && m.operation == AttributeOperation::AddValue
@@ -573,7 +716,12 @@ fn refresh(host: &mut dyn ServerHost, uuid: u128) {
     let mut overflow: Vec<Compound> = Vec::new();
     let mut out = Compound::new();
     for t in &types {
-        let mut event = SlotModifiers { entity: uuid, slot: t.id.clone(), base: t.size, amount: extra.get(&t.id).copied().unwrap_or(0) };
+        let mut event = SlotModifiers {
+            entity: uuid,
+            slot: t.id.clone(),
+            base: t.size,
+            amount: extra.get(&t.id).copied().unwrap_or(0),
+        };
         host.post(&mut event);
         let size = (event.base as i64 + event.amount as i64).max(0) as usize;
         let mut s = decode_slot(&raw, &t.id);
@@ -586,7 +734,15 @@ fn refresh(host: &mut dyn ServerHost, uuid: u128) {
         let mut s = decode_slot(&raw, &id);
         overflow.extend(s.resize(0, false));
     }
-    out.insert("order".into(), Tag::List(types.iter().map(|t| Tag::String(t.id.as_str().into())).collect()));
+    out.insert(
+        "order".into(),
+        Tag::List(
+            types
+                .iter()
+                .map(|t| Tag::String(t.id.as_str().into()))
+                .collect(),
+        ),
+    );
     if save(host, uuid, out) {
         // The open screen may show what no longer has a slot: close it before the overflow is dropped.
         menu::close_for(host, uuid);
@@ -615,14 +771,22 @@ fn one(stack: &ItemStack) -> ItemStack {
 }
 
 /// The first empty slot `stack` may be worn in.
-fn first_free(host: &mut dyn ServerHost, uuid: u128, types: &[SlotType], raw: &Compound, stack: &ItemStack) -> Option<(String, usize)> {
+fn first_free(
+    host: &mut dyn ServerHost,
+    uuid: u128,
+    types: &[SlotType],
+    raw: &Compound,
+    stack: &ItemStack,
+) -> Option<(String, usize)> {
     for t in types {
         let n = match read(&BACKENDS, &t.id) {
             Some(b) => b.len(host, uuid),
             None => decode_slot(raw, &t.id).stacks.len(),
         };
         for i in 0..n {
-            if matches!(get_slot(host, uuid, raw, &t.id, i, false), Ok(None)) && can_equip(host, uuid, types, t, i, stack) {
+            if matches!(get_slot(host, uuid, raw, &t.id, i, false), Ok(None))
+                && can_equip(host, uuid, types, t, i, stack)
+            {
                 return Some((t.id.clone(), i));
             }
         }
@@ -645,7 +809,11 @@ fn give(host: &mut dyn ServerHost, player: PlayerRef, stack: ItemStack) {
 struct OpenHandler;
 
 impl IPayloadHandler for OpenHandler {
-    fn handle(&self, _payload: PayloadBytes, context: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
+    fn handle(
+        &self,
+        _payload: PayloadBytes,
+        context: &mut dyn IPayloadContext,
+    ) -> Result<(), PayloadHandleError> {
         if let Ok(p) = context.player() {
             lock(&shared().opens).push(p.uuid());
         }
@@ -656,7 +824,11 @@ impl IPayloadHandler for OpenHandler {
 struct SlotsHandler;
 
 impl IPayloadHandler for SlotsHandler {
-    fn handle(&self, payload: PayloadBytes, _context: &mut dyn IPayloadContext) -> Result<(), PayloadHandleError> {
+    fn handle(
+        &self,
+        payload: PayloadBytes,
+        _context: &mut dyn IPayloadContext,
+    ) -> Result<(), PayloadHandleError> {
         if let Ok(types) = serde_json::from_slice::<Vec<SlotType>>(&payload.0) {
             ui::set_types(types);
         }
@@ -670,14 +842,26 @@ impl IPayloadHandler for SlotsHandler {
 struct Files(bool);
 
 impl ServerReloadListener for Files {
-    fn prepare(&self, context: &ServerReloadContext) -> Result<Box<dyn FnOnce() + Send + 'static>, ReloadResourceError> {
+    fn prepare(
+        &self,
+        context: &ServerReloadContext,
+    ) -> Result<Box<dyn FnOnce() + Send + 'static>, ReloadResourceError> {
         let files: Vec<(String, String)> = context
             .list()
-            .filter_map(|id| Some((id.to_string(), String::from_utf8_lossy(context.read(id)?).into_owned())))
+            .filter_map(|id| {
+                Some((
+                    id.to_string(),
+                    String::from_utf8_lossy(context.read(id)?).into_owned(),
+                ))
+            })
             .collect();
         let refs = files.iter().map(|(a, b)| (a.as_str(), b.as_str()));
         let slots = self.0;
-        let (types, entities) = if slots { (Some(data::merge_slots(refs)), None) } else { (None, Some(data::merge_entities(refs))) };
+        let (types, entities) = if slots {
+            (Some(data::merge_slots(refs)), None)
+        } else {
+            (None, Some(data::merge_entities(refs)))
+        };
         Ok(Box::new(move || {
             let mut d = shared().data.write().unwrap_or_else(|e| e.into_inner());
             if let Some(t) = types {
@@ -698,9 +882,20 @@ static WORN: RwLock<Option<HashMap<u32, Vec<(SlotContext, ItemStack)>>>> = RwLoc
 struct CuriosLayer;
 
 impl EntityRenderLayer for CuriosLayer {
-    fn submit(&self, entity: &EntityRenderState, model: Option<&dyn FrameModel>, draw: &mut dyn BlockEntityDrawContext, _stock: &mut dyn StockLayerDraw) -> Result<(), String> {
+    fn submit(
+        &self,
+        entity: &EntityRenderState,
+        model: Option<&dyn FrameModel>,
+        draw: &mut dyn BlockEntityDrawContext,
+        _stock: &mut dyn StockLayerDraw,
+    ) -> Result<(), String> {
         let worn = WORN.read().unwrap_or_else(|e| e.into_inner());
-        for (ctx, stack) in worn.as_ref().and_then(|w| w.get(&entity.id)).into_iter().flatten() {
+        for (ctx, stack) in worn
+            .as_ref()
+            .and_then(|w| w.get(&entity.id))
+            .into_iter()
+            .flatten()
+        {
             if let Some(r) = read(&RENDERERS, &stack.item()) {
                 r.render(stack, ctx, entity, model, draw)?;
             }
@@ -722,7 +917,15 @@ fn shown(host: &mut dyn Host, uuid: u128) -> Vec<(SlotContext, ItemStack)> {
             let cosmetic = s.cosmetics.get(i).cloned().flatten();
             let pick = cosmetic.clone().or_else(|| c.clone());
             if let Some(stack) = pick.and_then(|c| ItemStack::from_nbt(&*host, &c)) {
-                out.push((SlotContext { slot: id.clone(), index: i as u32, entity: uuid, cosmetic: cosmetic.is_some() }, stack));
+                out.push((
+                    SlotContext {
+                        slot: id.clone(),
+                        index: i as u32,
+                        entity: uuid,
+                        cosmetic: cosmetic.is_some(),
+                    },
+                    stack,
+                ));
             }
         }
     }
@@ -737,17 +940,33 @@ struct Mod;
 #[mod_api::sunrise_mod]
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
-        let codec = AttachmentCodec { encode: |c: &Compound| Ok(c.clone()), decode: |c: &Compound| Ok(c.clone()) };
-        let descriptor = AttachmentDescriptor::new(INVENTORY_ID, Compound::new).serialize(codec).sync(codec).copy_on_death();
+        let codec = AttachmentCodec {
+            encode: |c: &Compound| Ok(c.clone()),
+            decode: |c: &Compound| Ok(c.clone()),
+        };
+        let descriptor = AttachmentDescriptor::new(INVENTORY_ID, Compound::new)
+            .serialize(codec)
+            .sync(codec)
+            .copy_on_death();
         match r.register_attachment_type(descriptor) {
             Ok(key) => *INV.write().unwrap_or_else(|e| e.into_inner()) = Some(key),
             Err(e) => log::error!("[curios] {INVENTORY_ID} not registered: {e}"),
         }
         r.menu_part(menu::MENU, menu::CuriosMenu);
+        // Before the game's own answer: the player's handler gains the curio slots while their Curios screen is open.
+        r.entity_capability_before_game(
+            &mod_api::ENTITY_ITEMS,
+            "minecraft:player",
+            |host, entity, ()| menu::provide(host, entity),
+        );
         if let Err(e) = r.register_menu_screen(menu::MENU, Arc::new(ui::screen)) {
             log::error!("[curios] menu screen: {e}");
         }
-        r.register_key_mapping(KeyRegistration::new(KEY, "key.keyboard.g").label("key.curios.open.desc").category("key.category.curios.general"));
+        r.register_key_mapping(
+            KeyRegistration::new(KEY, "key.keyboard.g")
+                .label("key.curios.open.desc")
+                .category("key.category.curios.general"),
+        );
         r.payload_handlers()
             .registrar("1")
             .optional()
@@ -755,10 +974,19 @@ impl Hooks for Mod {
             .play_to_client(PayloadId(SLOTS.into()), Some(Arc::new(SlotsHandler)));
     }
 
-    fn add_server_reload_listeners(&self, _cx: &dyn ReloadContext, event: &mut AddServerReloadListenersEvent<'_>) {
-        for (name, dir, slots) in [("curios:slots", "curios/slots", true), ("curios:entities", "curios/entities", false)] {
+    fn add_server_reload_listeners(
+        &self,
+        _cx: &dyn ReloadContext,
+        event: &mut AddServerReloadListenersEvent<'_>,
+    ) {
+        for (name, dir, slots) in [
+            ("curios:slots", "curios/slots", true),
+            ("curios:entities", "curios/entities", false),
+        ] {
             if let (Ok(id), Ok(conv)) = (Identifier::parse(name), FileToIdConverter::json(dir))
-                && let Err(e) = event.listeners.add_listener(id, conv, Arc::new(Files(slots)))
+                && let Err(e) = event
+                    .listeners
+                    .add_listener(id, conv, Arc::new(Files(slots)))
             {
                 log::error!("[curios] reload listener {name}: {e:?}");
             }
@@ -767,7 +995,10 @@ impl Hooks for Mod {
 
     /// After a `/reload` every online player's slots are worked out again.
     fn tags_updated(&self, _cx: &dyn ReloadContext, event: &mut TagsUpdatedEvent) {
-        if matches!(event.cause, TagsUpdateCause::ServerDataLoad { reload: true }) {
+        if matches!(
+            event.cause,
+            TagsUpdateCause::ServerDataLoad { reload: true }
+        ) {
             lock(&shared().refresh).push(u128::MAX);
         }
     }
@@ -786,7 +1017,12 @@ impl Hooks for Mod {
         }
         let mut refresh = std::mem::take(&mut *lock(&shared().refresh));
         if refresh.contains(&u128::MAX) {
-            refresh = host.players().server_players().iter().map(|p| p.uuid()).collect();
+            refresh = host
+                .players()
+                .server_players()
+                .iter()
+                .map(|p| p.uuid())
+                .collect();
         }
         refresh.dedup();
         for uuid in refresh {
@@ -805,11 +1041,17 @@ impl Hooks for Mod {
             let raw = load(host, uuid);
             for id in slot_order(&raw) {
                 for (i, c) in decode_slot(&raw, &id).stacks.iter().enumerate() {
-                    let Some(stack) = c.as_ref().and_then(|c| ItemStack::from_nbt(&*host, c)) else {
+                    let Some(stack) = c.as_ref().and_then(|c| ItemStack::from_nbt(&*host, c))
+                    else {
                         continue;
                     };
                     if let Some(b) = behaviour(&stack) {
-                        let ctx = SlotContext { slot: id.clone(), index: i as u32, entity: uuid, cosmetic: false };
+                        let ctx = SlotContext {
+                            slot: id.clone(),
+                            index: i as u32,
+                            entity: uuid,
+                            cosmetic: false,
+                        };
                         b.curio_tick(host, &ctx, &stack);
                         if b.is_ender_mask(&ctx, &stack) {
                             masked.push(uuid);
@@ -823,7 +1065,11 @@ impl Hooks for Mod {
 
     fn enderman_anger(&self, _host: &dyn Host, event: &mut EndermanAngerEvent) -> Flow {
         let masked = shared().masked.read().unwrap_or_else(|e| e.into_inner());
-        if masked.contains(&event.player.uuid()) { Flow::Cancel } else { Flow::Continue }
+        if masked.contains(&event.player.uuid()) {
+            Flow::Cancel
+        } else {
+            Flow::Continue
+        }
     }
 
     /// A right click with an item that fits wears it in the first empty slot that takes it.
@@ -844,7 +1090,12 @@ impl Hooks for Mod {
         let Some((slot, index)) = first_free(host, click.player, &types, &raw, &stack) else {
             return Flow::Continue;
         };
-        let ctx = SlotContext { slot: slot.clone(), index: index as u32, entity: click.player, cosmetic: false };
+        let ctx = SlotContext {
+            slot: slot.clone(),
+            index: index as u32,
+            entity: click.player,
+            cosmetic: false,
+        };
         if behaviour(&stack).is_some_and(|b| !b.can_equip_from_use(&ctx, &stack)) {
             return Flow::Continue;
         }
@@ -858,11 +1109,21 @@ impl Hooks for Mod {
         let Some(hand_slot) = hand_slot else {
             return Flow::Continue;
         };
-        if !write_slot(host, click.player, &slot, index, false, Some(one(&stack)), false) {
+        if !write_slot(
+            host,
+            click.player,
+            &slot,
+            index,
+            false,
+            Some(one(&stack)),
+            false,
+        ) {
             return Flow::Continue;
         }
         let _ = player.set_inventory_slot(host, hand_slot, stack.shrink(1));
-        player.entity().play_sound(host, "minecraft:item.armor.equip_generic", 1.0, 1.0);
+        player
+            .entity()
+            .play_sound(host, "minecraft:item.armor.equip_generic", 1.0, 1.0);
         *event.cancellation_result = InteractionResult::Success;
         event.cancelled = true;
         Flow::Cancel
@@ -879,8 +1140,16 @@ impl Hooks for Mod {
         let Some(uuid) = entity.uuid(host) else {
             return Flow::Continue;
         };
-        let keep = entity.level(&*host).is_some_and(|l| matches!(l.game_rule(&*host, "minecraft:keep_inventory"), Ok(Some(mod_api::GameRuleValue::Bool(true)))));
-        let types: BTreeMap<String, SlotType> = player_types(&*host).into_iter().map(|t| (t.id.clone(), t)).collect();
+        let keep = entity.level(&*host).is_some_and(|l| {
+            matches!(
+                l.game_rule(&*host, "minecraft:keep_inventory"),
+                Ok(Some(mod_api::GameRuleValue::Bool(true)))
+            )
+        });
+        let types: BTreeMap<String, SlotType> = player_types(&*host)
+            .into_iter()
+            .map(|t| (t.id.clone(), t))
+            .collect();
         let mut raw = load(host, uuid);
         let mut drops = Vec::new();
         for id in slot_order(&raw) {
@@ -892,12 +1161,24 @@ impl Hooks for Mod {
             let mut s = decode_slot(&raw, &id);
             for (cosmetic, v) in [(false, &mut s.stacks), (true, &mut s.cosmetics)] {
                 for (i, c) in v.iter_mut().enumerate() {
-                    let Some(stack) = c.as_ref().and_then(|c| ItemStack::from_nbt(&*host, c)) else {
+                    let Some(stack) = c.as_ref().and_then(|c| ItemStack::from_nbt(&*host, c))
+                    else {
                         continue;
                     };
-                    let ctx = SlotContext { slot: id.clone(), index: i as u32, entity: uuid, cosmetic };
-                    let item = behaviour(&stack).map_or(DropRule::Default, |b| b.drop_rule(&ctx, &stack));
-                    match inventory::fate(rule, item, keep, enchanted(&stack, "minecraft:vanishing_curse")) {
+                    let ctx = SlotContext {
+                        slot: id.clone(),
+                        index: i as u32,
+                        entity: uuid,
+                        cosmetic,
+                    };
+                    let item =
+                        behaviour(&stack).map_or(DropRule::Default, |b| b.drop_rule(&ctx, &stack));
+                    match inventory::fate(
+                        rule,
+                        item,
+                        keep,
+                        enchanted(&stack, "minecraft:vanishing_curse"),
+                    ) {
                         Fate::Keep => continue,
                         Fate::Drop => drops.push(stack),
                         Fate::Destroy => {}
@@ -911,7 +1192,11 @@ impl Hooks for Mod {
         if drops.is_empty() {
             return Flow::Continue;
         }
-        let mut ev = CurioDrops { entity: uuid, drops, cancelled: false };
+        let mut ev = CurioDrops {
+            entity: uuid,
+            drops,
+            cancelled: false,
+        };
         if host.post(&mut ev).is_cancelled() {
             return Flow::Continue;
         }
@@ -921,14 +1206,22 @@ impl Hooks for Mod {
         let Some(level) = entity.level(&*host) else {
             return Flow::Continue;
         };
-        let pos = [at[0].floor() as i32, at[1].floor() as i32, at[2].floor() as i32];
+        let pos = [
+            at[0].floor() as i32,
+            at[1].floor() as i32,
+            at[2].floor() as i32,
+        ];
         for stack in ev.drops {
             let _ = level.pop_resource(host, pos, stack);
         }
         Flow::Continue
     }
 
-    fn register_entity_layers(&self, _cx: &RegistrationContext, event: &mut RegisterEntityLayersEvent<'_>) {
+    fn register_entity_layers(
+        &self,
+        _cx: &RegistrationContext,
+        event: &mut RegisterEntityLayersEvent<'_>,
+    ) {
         if !any(&RENDERERS) {
             return;
         }
@@ -941,7 +1234,11 @@ impl Hooks for Mod {
     }
 
     /// Notes which entity each drawn player is, for the layer.
-    fn render_player_pre(&self, _host: &dyn ClientHost, event: &mut RenderPlayerPreEvent<'_>) -> Flow {
+    fn render_player_pre(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut RenderPlayerPreEvent<'_>,
+    ) -> Flow {
         if any(&RENDERERS) {
             ui::drawn(event.who.name, event.player.id);
         }
@@ -991,8 +1288,14 @@ mod tests {
     fn a_slot_entry_round_trips() {
         let mut item = Compound::new();
         item.insert("id".into(), Tag::String("minecraft:diamond".into()));
-        let s = Stored { stacks: vec![Some(item.clone()), None], cosmetics: vec![None, Some(item)], renders: vec![true, false] };
-        let Tag::Compound(entry) = encode_slot(&s) else { panic!() };
+        let s = Stored {
+            stacks: vec![Some(item.clone()), None],
+            cosmetics: vec![None, Some(item)],
+            renders: vec![true, false],
+        };
+        let Tag::Compound(entry) = encode_slot(&s) else {
+            panic!()
+        };
         let raw = Tag::compound([("ring", Tag::Compound(entry))]);
         let Tag::Compound(raw) = raw else { panic!() };
         assert_eq!(decode_slot(&raw, "ring"), s);
