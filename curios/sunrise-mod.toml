@@ -1,7 +1,7 @@
 # Curios API for Sunrise: native code in src/, slot and entity data in data/, pictures and text in assets/.
 id = "curios"
 name = "Curios API"
-version = "0.1.0"
+version = "0.1.1"
 description = "Data-driven accessory slots for players: a slot panel beside the inventory, opened with its button or G."
 authors = ["C4", "Xmilon"]
 license = "LGPL-3.0-or-later"
