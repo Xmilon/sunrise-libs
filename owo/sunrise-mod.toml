@@ -1,6 +1,6 @@
 id = "owo"
 name = "oωo"
-version = "0.13.1"
+version = "0.13.2"
 description = "A UI library for mod authors: a layout tree of flow, grid, stack and scroll containers with labels, buttons, sliders, text boxes and dropdowns, XML UI models with templates, mod screens, overlays on existing screens, and HUD components."
 authors = ["glisco", "Wisp Forest", "Xmilon"]
 license = "MIT"
