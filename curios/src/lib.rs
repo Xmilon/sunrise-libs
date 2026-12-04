@@ -26,7 +26,7 @@ pub use data::{DropRule, SlotType};
 use inventory::{Fate, Stored};
 use mod_api::Event as _;
 use mod_api::{
-    AddServerReloadListenersEvent, AttachmentCodec, AttachmentDescriptor, AttachmentKey,
+    AddServerReloadListenersEvent, AttachmentCodec, AttachmentDescriptor, AttachmentSyncCodec, AttachmentKey,
     AttributeModifier, AttributeOperation, BlockEntityDrawContext, ClientHost, ClientTickPostEvent,
     Compound, EndermanAngerEvent, EntityRenderLayer, EntityRenderState, FileToIdConverter, Flow,
     FrameModel, Hand, Holder, Hooks, Host, HostSide, IPayloadContext, IPayloadHandler, Identifier,
@@ -941,12 +941,16 @@ struct Mod;
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
         let codec = AttachmentCodec {
-            encode: |c: &Compound| Ok(c.clone()),
-            decode: |c: &Compound| Ok(c.clone()),
+            encode: |c: &Compound, _| Ok(Some(c.clone())),
+            decode: |c: &Compound, _| Ok(c.clone()),
+        };
+        let sync = AttachmentSyncCodec {
+            encode: |c: &Compound, _, _| Ok(Some(c.clone())),
+            decode: |c: &Compound, _| Ok(c.clone()),
         };
         let descriptor = AttachmentDescriptor::new(INVENTORY_ID, Compound::new)
             .serialize(codec)
-            .sync(codec)
+            .sync(sync)
             .copy_on_death();
         match r.register_attachment_type(descriptor) {
             Ok(key) => *INV.write().unwrap_or_else(|e| e.into_inner()) = Some(key),
